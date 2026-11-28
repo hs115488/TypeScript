@@ -83,9 +83,9 @@ export default function HomePage() {
           <div>
             <h2 className="font-display text-3xl md:text-4xl">Built for seekers and sellers</h2>
             <p className="mt-4 text-ink/70">
-              Nakshatra calculates a Lahiri-sidereal chart, then writes an AI narrative you can sell
-              as Essential or Premium. Connect Stripe to take real payments; until then, demo unlock
-              still lets you test the funnel end-to-end.
+              Nakshatra calculates a Lahiri-sidereal chart in the browser, then writes an AI
+              narrative you can sell as Essential or Premium. Credits and saved charts live in
+              localStorage. Connect Stripe for real payments; demo unlock works without keys.
             </p>
           </div>
           <ol className="space-y-5 text-sm text-ink/80">
@@ -94,11 +94,12 @@ export default function HomePage() {
               and sees a locked premium teaser.
             </li>
             <li>
-              <span className="font-medium text-teal">2.</span> Checkout grants credits or Soma Pass.
+              <span className="font-medium text-teal">2.</span> Checkout grants credits or Soma Pass
+              in this browser.
             </li>
             <li>
-              <span className="font-medium text-teal">3.</span> Paid AI readings save to their library
-              for return visits.
+              <span className="font-medium text-teal">3.</span> Paid AI readings save locally for
+              return visits on the same device.
             </li>
           </ol>
         </div>

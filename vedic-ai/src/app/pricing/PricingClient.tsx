@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { PRODUCTS, formatPrice, type ProductId } from "@/lib/products";
+import { applyProduct, getBalance } from "@/lib/storage";
 
 export function PricingClient() {
   const params = useSearchParams();
@@ -13,45 +14,55 @@ export function PricingClient() {
   const [plan, setPlan] = useState("free");
   const [payments, setPayments] = useState<"stripe" | "demo">("demo");
 
-  async function refreshMe() {
-    const res = await fetch("/api/me");
-    const data = await res.json();
-    setCredits(data.credits);
-    setPlan(data.plan);
-    setPayments(data.payments);
+  function refreshMe() {
+    const balance = getBalance();
+    setCredits(balance.credits);
+    setPlan(balance.plan);
   }
 
   useEffect(() => {
-    refreshMe().catch(() => undefined);
+    refreshMe();
+    fetch("/api/checkout")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.payments === "stripe" || d.payments === "demo") setPayments(d.payments);
+      })
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
     const demo = params.get("demo_unlock");
-    const product = params.get("product");
+    const product = params.get("product") as ProductId | null;
     const sessionId = params.get("session_id");
     const success = params.get("success");
 
-    async function unlock(id: string) {
-      const res = await fetch("/api/unlock", {
+    async function unlock(id: string, productHint: string | null) {
+      const res = await fetch("/api/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: id, productId: product }),
+        body: JSON.stringify({ sessionId: id, productId: productHint }),
       });
       const data = await res.json();
-      if (res.ok) {
-        setMessage(
-          data.already
-            ? "Purchase already applied."
-            : `Unlocked ${product ?? "product"}. Credits updated.`,
-        );
-        await refreshMe();
-      } else {
-        setMessage(data.error || "Could not unlock purchase.");
+      if (!res.ok) {
+        setMessage(data.error || "Could not verify purchase.");
+        return;
       }
+      const result = applyProduct(data.productId as ProductId, id);
+      if (!result.ok) {
+        setMessage(result.error);
+        return;
+      }
+      setMessage(
+        result.already
+          ? "Purchase already applied in this browser."
+          : `Unlocked ${data.productId}. Credits saved to localStorage.`,
+      );
+      refreshMe();
     }
 
-    if (demo) unlock(demo).catch(() => setMessage("Demo unlock failed."));
-    else if (success && sessionId) unlock(sessionId).catch(() => setMessage("Unlock failed."));
+    if (demo) unlock(demo, product).catch(() => setMessage("Demo unlock failed."));
+    else if (success && sessionId)
+      unlock(sessionId, product).catch(() => setMessage("Unlock failed."));
     else if (params.get("canceled")) setMessage("Checkout canceled.");
   }, [params]);
 
@@ -66,6 +77,15 @@ export function PricingClient() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Checkout failed");
+
+      if (data.demo && data.sessionId) {
+        const result = applyProduct(productId, data.sessionId);
+        if (!result.ok) throw new Error(result.error);
+        setMessage(`Unlocked ${productId}. Credits saved to localStorage.`);
+        refreshMe();
+        return;
+      }
+
       if (data.url) {
         window.location.href = data.url;
         return;
@@ -81,8 +101,8 @@ export function PricingClient() {
   return (
     <>
       <p className="mt-3 max-w-2xl text-ink/70">
-        Sell readings with Stripe when connected. Without keys, demo checkout still grants credits
-        so you can validate the funnel.
+        Credits and plan live in this browser&apos;s localStorage (no server database). Stripe still
+        runs through a checkout API when connected.
         {credits !== null ? (
           <span className="ml-1 font-medium text-teal">
             You have {credits} credit{credits === 1 ? "" : "s"} · {plan} plan · payments via{" "}
@@ -135,7 +155,7 @@ export function PricingClient() {
               className="mt-6 bg-teal px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-deep disabled:opacity-60"
             >
               {busyId === product.id
-                ? "Redirecting…"
+                ? "Working…"
                 : payments === "demo"
                   ? "Demo unlock"
                   : "Buy with Stripe"}

@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { PLACES } from "@/lib/places";
-import type { VedicChart } from "@/lib/vedic/chart";
-import type { AiReading, ReadingTier } from "@/lib/vedic/interpret";
+import { PLACES, findPlace } from "@/lib/places";
+import { saveChart, saveReading, spendCredit, getBalance } from "@/lib/storage";
+import { computeChart, type VedicChart } from "@/lib/vedic/chart";
+import { generateReading, type AiReading, type ReadingTier } from "@/lib/vedic/interpret";
 
 type Props = {
   onResult: (data: {
@@ -29,54 +30,76 @@ export function BirthForm({ onResult }: Props) {
     setBusy(true);
     setError("");
     try {
-      const chartRes = await fetch("/api/chart", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, birthDate, birthTime, birthPlace }),
-      });
-      const chartData = await chartRes.json();
-      if (!chartRes.ok) throw new Error(chartData.error || "Chart failed");
+      const place = findPlace(birthPlace);
+      if (!place) throw new Error("Choose a birth place from the list.");
+      if (!name.trim()) throw new Error("Enter a name.");
 
-      const readingRes = await fetch("/api/reading", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chartId: chartData.chartId, tier }),
+      const chart = computeChart({
+        name: name.trim().slice(0, 80),
+        birthDate,
+        birthTime,
+        birthPlace: place.name,
+        latitude: place.latitude,
+        longitude: place.longitude,
+        timezoneOffset: place.timezoneOffset,
       });
-      const readingData = await readingRes.json();
-      if (!readingRes.ok) {
-        if (readingRes.status === 402) {
+      const chartId = saveChart(chart);
+
+      const requested = tier;
+      if (requested !== "free") {
+        const spent = spendCredit(1);
+        if (!spent.ok) {
           setError("Not enough credits for that reading. Visit Pricing to unlock.");
           onResult({
-            chartId: chartData.chartId,
-            chart: chartData.chart,
+            chartId,
+            chart,
             reading: {
               tier: "free",
               title: "Chart ready",
-              teaser: chartData.chart.summary,
+              teaser: chart.summary,
               sections: [
                 {
                   heading: "Upgrade required",
-                  body: "Your kundli is calculated. Purchase credits or Soma Pass to generate Essential/Premium AI readings.",
+                  body: "Your kundli is calculated and saved in this browser. Purchase credits or Soma Pass to generate Essential/Premium AI readings.",
                 },
               ],
               remedies: [],
               focusAreas: [],
               monetizationHint: "Open Pricing to continue.",
             },
-            credits: readingData.credits ?? 0,
-            plan: "free",
+            credits: spent.credits,
+            plan: spent.plan,
           });
           return;
         }
-        throw new Error(readingData.error || "Reading failed");
       }
 
+      let reading = generateReading(chart, requested === "free" ? "free" : requested);
+
+      if (requested !== "free") {
+        try {
+          const polishRes = await fetch("/api/polish", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ chart, reading }),
+          });
+          if (polishRes.ok) {
+            const polished = await polishRes.json();
+            if (polished.polished && polished.reading) reading = polished.reading;
+          }
+        } catch {
+          // Optional polish — ignore failures
+        }
+      }
+
+      saveReading(chartId, reading);
+      const balance = getBalance();
       onResult({
-        chartId: chartData.chartId,
-        chart: chartData.chart,
-        reading: readingData.reading,
-        credits: readingData.credits,
-        plan: readingData.plan,
+        chartId,
+        chart,
+        reading,
+        credits: balance.credits,
+        plan: balance.plan,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");

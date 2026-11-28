@@ -12,9 +12,10 @@ export default function PricingPage() {
           <PricingClient />
         </Suspense>
         <p className="mt-10 max-w-3xl text-sm text-ink/55">
-          To accept real money, bind <code className="text-ink">STRIPE_SECRET_KEY</code> (and
-          optionally <code className="text-ink">OPENAI_API_KEY</code> for LLM-polished copy) in Cursor
-          app secrets, then republish. Readings are guidance, not professional advice.
+          Balance is stored only in this browser. Clearing site data resets credits. To accept real
+          money, bind <code className="text-ink">STRIPE_SECRET_KEY</code> (and optionally{" "}
+          <code className="text-ink">OPENAI_API_KEY</code>) in Cursor app secrets, then republish.
+          Readings are guidance, not professional advice.
         </p>
       </div>
     </main>

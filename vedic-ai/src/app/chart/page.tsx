@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BirthForm } from "@/components/BirthForm";
 import { ReadingView } from "@/components/ReadingView";
 import { SiteHeader } from "@/components/SiteHeader";
+import { getBalance } from "@/lib/storage";
 import type { VedicChart } from "@/lib/vedic/chart";
 import type { AiReading } from "@/lib/vedic/interpret";
 
@@ -19,13 +20,9 @@ export default function ChartPage() {
   const [plan, setPlan] = useState("free");
 
   useEffect(() => {
-    fetch("/api/me")
-      .then((r) => r.json())
-      .then((d) => {
-        setCredits(d.credits);
-        setPlan(d.plan);
-      })
-      .catch(() => undefined);
+    const balance = getBalance();
+    setCredits(balance.credits);
+    setPlan(balance.plan);
   }, [result]);
 
   return (
@@ -35,7 +32,8 @@ export default function ChartPage() {
         <div className="max-w-2xl">
           <h1 className="font-display text-4xl md:text-5xl">Cast your kundli</h1>
           <p className="mt-3 text-ink/70">
-            Enter birth details for a sidereal chart and AI reading. You start with 1 free credit.
+            Charts, credits, and readings stay in this browser via localStorage. You start with 1
+            free credit.
             {credits !== null ? (
               <span className="ml-1 font-medium text-teal">
                 Balance: {credits} · Plan: {plan}
