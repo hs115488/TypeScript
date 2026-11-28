@@ -62,11 +62,11 @@ function App() {
     if (!canGenerate || busy) return;
     setBusy(true);
     setKit(null);
+    document.getElementById("studio-result")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     // Simulate model latency so the studio feels like a real product pass.
-    await new Promise((r) => setTimeout(r, 1100));
+    await new Promise((r) => setTimeout(r, 1600));
     setKit(generateListingKit(input));
     setBusy(false);
-    document.getElementById("studio")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function loadSample() {
@@ -323,9 +323,9 @@ function App() {
                 </div>
               </form>
 
-              <div className="panel panel-light">
+              <div className="panel panel-light" id="studio-result">
                 {busy && (
-                  <div className="generating">
+                  <div className="generating" role="status" aria-live="polite">
                     <div className="pulse" aria-hidden />
                     <div>Enhancing photos · drafting copy · tuning rates</div>
                   </div>
